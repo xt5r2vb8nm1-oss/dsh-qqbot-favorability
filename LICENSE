@@ -1,6 +1,11 @@
 MIT License
 
+Copyright (c) 2026 Tencent Connect
 Copyright (c) 2026 xt5r2vb8nm1-oss
+
+This package is a modified fork of @tencent-connect/dsh-qqbot v0.5.5
+(https://github.com/tencent-connect/dsh-qqbot), which is distributed under
+the MIT License. The original copyright notice above is retained.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
