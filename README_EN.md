@@ -1,3 +1,16 @@
+> **This package is a modified fork of [`@tencent-connect/dsh-qqbot`](https://github.com/tencent-connect/dsh-qqbot) v0.5.5**, adding the favorability system, a **service pause switch (blocks messages while debugging)** and the **`/重置对话` / `/重置好感度`** reset commands. MIT license (original copyright retained).
+> The repository root **is** the DSH plugin package (`package.json` + `cordis.patch.yml` are at the root), so it installs directly with `github:xt5r2vb8nm1-oss/dsh-qqbot-favorability`.
+> This fork and the original `@tencent-connect/dsh-qqbot` share the plugin row `im-qqbot` — install only one of them.
+
+---
+
+## New in v0.7.0
+
+- **Service pause (intercept messages while debugging)** — one switch in the settings panel: global pause / allowlist / per-session pause; it cannot be lifted from chat.
+- **`/重置对话` (alias `/重置`)** — clears the conversation history and zeros favorability **without deleting the session**.
+- **`/重置好感度` (alias `/好感度重置`)** — zeros the score and round counter, history untouched.
+
+---
 <div align="center">
 
 <img width="120" src="https://img.shields.io/badge/🤖-QQ_Bot-blue?style=for-the-badge" alt="QQ Bot" />
@@ -39,7 +52,7 @@ QQ User → QQ WebSocket → dsh-qqbot → ctx.agents → dsh agent loop → LLM
 
 No command line needed — everything happens inside the app:
 
-1. **Install**: click "Plugins" in the left sidebar → "Add plugin" → enter `@tencent-connect/dsh-qqbot@latest` → install and start now
+1. **Install**: click "Plugins" in the left sidebar → "Add plugin" → enter `github:xt5r2vb8nm1-oss/dsh-qqbot-favorability` → install and start now
 
 <img src="./assets/docs/install.png" alt="In-app plugin install" width="560" />
 
@@ -53,7 +66,7 @@ Credentials are saved automatically after the scan; later launches need no re-sc
 
 ```bash
 # Add to a profile
-npx @deepseek-ai/dsh plugin --profile qqbot add @tencent-connect/dsh-qqbot
+npx @deepseek-ai/dsh plugin --profile qqbot add github:xt5r2vb8nm1-oss/dsh-qqbot-favorability
 
 # Start
 npx @deepseek-ai/dsh --profile qqbot
@@ -71,11 +84,11 @@ In environments without the in-app binding page (pure CLI), set `QQBOT_BIND_OPEN
 
 ```bash
 # Build
-cd /path/to/dsh-qqbot
+cd /path/to/dsh-qqbot-favorability
 pnpm install && pnpm build
 
 # Add to a profile (local path)
-npx @deepseek-ai/dsh plugin --profile qqbot add /path/to/dsh-qqbot
+npx @deepseek-ai/dsh plugin --profile qqbot add /path/to/dsh-qqbot-favorability
 
 # Start
 export QQBOT_APPID="yourAppID" QQBOT_SECRET="yourAppSecret"
@@ -86,7 +99,7 @@ npx @deepseek-ai/dsh --profile qqbot
 
 ```bash
 export QQBOT_APPID="yourAppID" QQBOT_SECRET="yourAppSecret"
-npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot/cordis.dev.yml
+npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot-favorability/cordis.dev.yml
 ```
 
 ## Configuration
@@ -152,6 +165,8 @@ npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot/cordis.dev.yml
 | Command | Description |
 |------|------|
 | `/new` (aliases `/reset` `/clear`) | Start a new session (clear context) |
+| `/重置对话` (alias `/重置`) | Reset the conversation: clear history **and zero favorability**, **without deleting the session** (avoids the delete-session failure) |
+| `/重置好感度` (alias `/好感度重置`) | Reset favorability: zero the score and round counter, **history untouched** (allowlist-gated, like `/preset`) |
 | `/compact` | Compact session history (replace old records with a summary) |
 | `/model` | View or switch model |
 | `/preset` | View or switch agent preset (applies to new sessions) |
@@ -160,6 +175,22 @@ npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot/cordis.dev.yml
 | `/bot-version` | View version info |
 | `/bot-status` | View current session status |
 | `/bot-help` | View all commands |
+
+## Service pause (panel)
+
+Admins can stop message intake at any time from the **settings panel → "QQ 机器人" section**, typically so nobody else uses the bot while they are debugging it. **No chat command can change this**, so ordinary users cannot lift the pause themselves.
+
+| Capability | Description |
+|------|------|
+| Global pause | Everyone else gets `⏸️ 服务暂停，请稍后再试`; no session is created, nothing enters history |
+| Allowlist | One openid per line; these accounts keep working during a pause (keep your own/test accounts here) |
+| Per-session pause | Stops one conversation/group only, the rest keep working |
+
+Priority: **allowlist > global pause > per-session pause** — allowlisted accounts work in every state, so debugging alongside your own tests is unaffected.
+
+- State lives in `~/.dsh-qqbot/service-pause.json`; changing it **does not trigger an HMR reload** and does not interrupt in-flight sessions (unlike editing config).
+- The gate sits after `accessPolicy` and before `historyBuffer`: a blocked message short-circuits immediately — it never enters group history, the concurrency queue or the rate limiter, and no session file is ever opened or locked.
+- The panel reads/writes `/qqbot/im-qqbot/pause` (GET to echo, POST for partial updates) and only accepts keys prefixed `qqbot:${appId}:`, so it cannot touch another bot instance's sessions.
 
 ## Core Modules
 
@@ -240,7 +271,7 @@ pnpm dev
 
 # Debug via --patch
 export QQBOT_APPID="xxx" QQBOT_SECRET="xxx"
-npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot/cordis.dev.yml
+npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot-favorability/cordis.dev.yml
 ```
 
 ## License

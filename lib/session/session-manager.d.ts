@@ -4,7 +4,7 @@ import type { ImQQBotConfig } from '../config.ts';
 import type { ModelRoute, ModelEntry } from '../model/types.ts';
 import type { QuestionChannel } from '../features/question-channel.ts';
 import type { ApprovalChannel } from '../features/approval-channel.ts';
-import type { DshAgent, DshAgentRegistry, PresetEntry, PresetSwitchOutcome, SessionRecord, SessionStatus, TokenUsageStats, CompactOutcome } from './types.ts';
+import type { DshAgent, DshAgentRegistry, PresetEntry, PresetSwitchOutcome, SessionRecord, SessionStatus, TokenUsageStats, CompactOutcome, ResetOutcome } from './types.ts';
 /** 复刻宿主 latestCompletedPrefixBoundary：最后一个 turn/end 起到下一 turn 开始前的边界 */
 export declare function latestCompletedPrefixBoundary(events: readonly unknown[]): number | undefined;
 export declare class SessionManager {
@@ -17,6 +17,8 @@ export declare class SessionManager {
      * 后写入 sessions 的覆盖前者且前者无人 dispose（泄漏）。
      */
     private inflight;
+    /** 正在执行 reset() 的 key：斜杠命令先于 concurrencyGuard，防同 key 并发重置 */
+    private readonly resetting;
     private readonly evictor;
     private readonly modelResolver;
     private readonly ctx;
@@ -119,6 +121,20 @@ export declare class SessionManager {
     findBySessionId(sessionId: string): SessionRecord | undefined;
     findByAgent(agent: DshAgent): SessionRecord | undefined;
     remove(scope: ChatScope, peerId: string): Promise<void>;
+    /**
+     * 重置对话：清空当前会话历史（换新 sessionId），**不删除任何会话**。
+     *
+     * 与 remove()（`/new`）的差别在于「怎么拆」：remove() 直接 cancel + dispose，
+     * turn 进行中调用会把 agent 拆在半路（出站流/session 追加仍指向已移除的
+     * session），即「删会话导致 QQ bot 触发 bug」的那条路径。reset() 先等同 key
+     * 的 getOrCreate 收敛、cancel 后**有界等待** agent 回到 idle（等不到则整体
+     * 放弃并返回 busy，不留下拆了一半的会话），再清理待答问题/待批审批，最后才
+     * 换新 sessionId——旧会话文件原样保留在盘上，不做任何删除。
+     *
+     * @returns ok=true 带新 sessionId；ok=false 时 reason 为 'busy'（正在生成或
+     *   并发重置中），此时会话未被改动，可稍后重试。
+     */
+    reset(scope: ChatScope, peerId: string): Promise<ResetOutcome>;
     /** Agent 工作目录：显式配置优先，缺省独立目录 ~/.dsh-qqbot/workspace（不随宿主进程 cwd） */
     private workspaceCache;
     private workspaceDir;

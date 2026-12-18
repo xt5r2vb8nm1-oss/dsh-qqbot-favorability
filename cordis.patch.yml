@@ -1,6 +1,6 @@
 # dsh-im-qqbot bundle patch
 #
-# 当本包通过 `dsh plugin --profile <name> add ./dsh-qqbot-favorability` 安装后，
+# 当本包通过 `dsh plugin --profile <name> add github:xt5r2vb8nm1-oss/dsh-qqbot-favorability` 安装后，
 # dsh 启动时自动加载此 patch。
 #
 # 环境变量：

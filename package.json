@@ -1,8 +1,8 @@
 {
   "name": "dsh-qqbot-favorability",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "icon": "./assets/icons/qq_logo.svg",
-  "description": "在 QQ 私聊和群聊里直接对话 DeepSeek Harness，内置好感度系统（档位追加提示词 / 每 X 轮 AI 评定升降 / 查询与调试指令）。Chat with DeepSeek Harness in QQ private and group chats, with a built-in favorability system.",
+  "description": "在 QQ 私聊和群聊里直接对话 DeepSeek Harness，内置好感度系统、服务暂停（调试时拦截消息）与 /重置对话、/重置好感度 指令。Chat with DeepSeek Harness in QQ private and group chats, with a built-in favorability system, service pause and reset commands.",
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
@@ -45,11 +45,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/tencent-connect/dsh-qqbot.git"
+    "url": "https://github.com/xt5r2vb8nm1-oss/dsh-qqbot-favorability.git"
   },
-  "homepage": "https://github.com/tencent-connect/dsh-qqbot#readme",
+  "homepage": "https://github.com/xt5r2vb8nm1-oss/dsh-qqbot-favorability#readme",
   "bugs": {
-    "url": "https://github.com/tencent-connect/dsh-qqbot/issues"
+    "url": "https://github.com/xt5r2vb8nm1-oss/dsh-qqbot-favorability/issues"
   },
   "dsh": {
     "bundle": {

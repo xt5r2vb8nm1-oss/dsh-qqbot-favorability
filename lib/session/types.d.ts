@@ -60,6 +60,20 @@ export interface CompactOutcome {
     tokens?: number;
     message?: string;
 }
+/** 重置对话（/重置对话）操作结果 */
+export interface ResetOutcome {
+    /** true = 历史已清空并换上新 sessionId */
+    ok: boolean;
+    /** ok=false 时的原因：正在生成中，或同 key 并发重置中（会话未被改动） */
+    reason?: 'busy';
+    /** ok=true 时铸造的新 sessionId */
+    sessionId?: string;
+    /** 重置前是否存在活跃会话（决定回执文案） */
+    hadSession?: boolean;
+    /** 好感度一并归零的结果（changed=false 表示本来就是 0，回执不展示） */
+    favorability?: { before: number; after: number; rounds: number; changed: boolean };
+    message?: string;
+}
 /** preset 切换结果 */
 export interface PresetSwitchOutcome {
     ok: boolean;

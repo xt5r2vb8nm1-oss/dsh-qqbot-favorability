@@ -1,7 +1,16 @@
 > **本包是 [`@tencent-connect/dsh-qqbot`](https://github.com/tencent-connect/dsh-qqbot) v0.5.5 的修改版 fork**，
-> 在原版基础上新增「好感度」系统。许可证 MIT（保留原版权），修改部分 © 本包作者。
+> 在原版基础上新增「好感度」系统、**服务暂停（调试时拦截消息）**、**`/重置对话` 与 `/重置好感度`** 指令。
+> 许可证 MIT（保留原版权），修改部分 © 本包作者。
 > 本仓库**根目录就是 DSH 插件包本体**（`package.json` + `cordis.patch.yml` 都在根上），
 > 可直接用「安装」一节里的 GitHub 地址或本地仓库路径安装。
+
+---
+
+## 本版新增（v0.7.0）
+
+- **服务暂停（调试时拦截消息）**：设置面板「QQ 机器人」里一键全局暂停 / 放行名单 / 单会话暂停，聊天内无法解除（见下方「服务暂停（面板）」）。
+- **`/重置对话`（别名 `/重置`）**：清空会话历史、好感度归零，**不删除会话文件**。
+- **`/重置好感度`（别名 `/好感度重置`）**：只把分数与轮数归零，不动会话历史。
 
 ---
 
@@ -139,7 +148,7 @@ QQ 用户 → QQ WebSocket → dsh-qqbot → ctx.agents → dsh agent loop → L
 
 无需命令行，全程在应用内完成：
 
-1. **安装**：左侧栏点击「插件」→「添加插件」→ 输入 `@tencent-connect/dsh-qqbot@latest` → 安装并立即启动
+1. **安装**：左侧栏点击「插件」→「添加插件」→ 输入 `github:xt5r2vb8nm1-oss/dsh-qqbot-favorability` → 安装并立即启动
 
 <img src="./assets/docs/install.png" alt="端内添加插件" width="560" />
 
@@ -153,7 +162,7 @@ QQ 用户 → QQ WebSocket → dsh-qqbot → ctx.agents → dsh agent loop → L
 
 ```bash
 # 安装到 profile
-npx @deepseek-ai/dsh plugin --profile qqbot add @tencent-connect/dsh-qqbot
+npx @deepseek-ai/dsh plugin --profile qqbot add github:xt5r2vb8nm1-oss/dsh-qqbot-favorability
 
 # 启动
 npx @deepseek-ai/dsh --profile qqbot
@@ -171,11 +180,11 @@ npx @deepseek-ai/dsh --profile qqbot
 
 ```bash
 # 构建
-cd /path/to/dsh-qqbot
+cd /path/to/dsh-qqbot-favorability
 pnpm install && pnpm build
 
 # 安装到 profile（本地路径）
-npx @deepseek-ai/dsh plugin --profile qqbot add /path/to/dsh-qqbot
+npx @deepseek-ai/dsh plugin --profile qqbot add /path/to/dsh-qqbot-favorability
 
 # 启动
 export QQBOT_APPID="你的AppID" QQBOT_SECRET="你的AppSecret"
@@ -186,7 +195,7 @@ npx @deepseek-ai/dsh --profile qqbot
 
 ```bash
 export QQBOT_APPID="你的AppID" QQBOT_SECRET="你的AppSecret"
-npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot/cordis.dev.yml
+npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot-favorability/cordis.dev.yml
 ```
 
 ## 配置项
@@ -252,6 +261,8 @@ npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot/cordis.dev.yml
 | 命令 | 说明 |
 |------|------|
 | `/new`（别名 `/reset` `/clear`） | 开始新会话（清空上下文） |
+| `/重置对话`（别名 `/重置`） | 重置对话：清空历史记录、**好感度一并归零**，**不删除会话**（规避删会话触发的异常） |
+| `/重置好感度`（别名 `/好感度重置`） | 重置好感度：分数与轮数归零，**不影响会话历史**（同 `/preset` 走白名单） |
 | `/compact` | 压缩会话历史（摘要替换旧记录，保留上下文） |
 | `/model` | 查看或切换模型 |
 | `/preset` | 查看或切换 agent preset（新会话生效） |
@@ -260,6 +271,22 @@ npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot/cordis.dev.yml
 | `/bot-version` | 查看版本信息 |
 | `/bot-status` | 查看当前会话状态 |
 | `/bot-help` | 查看所有指令 |
+
+## 服务暂停（面板）
+
+管理员在**设置面板「QQ 机器人」栏目**里随时关停消息接收，典型场景是自己调试时不让别人占用机器人。**聊天里没有任何指令能改它**，普通用户无法自行解除。
+
+| 能力 | 说明 |
+|------|------|
+| 全局暂停 | 开启后所有人发消息收到 `⏸️ 服务暂停，请稍后再试`，不建会话、不进历史 |
+| 放行名单 | 每行一个 openid；暂停期间仍可正常对话（留给自己和测试号） |
+| 单个会话暂停 | 只停某一个会话/群，其余照常 |
+
+优先级：**放行名单 > 全局暂停 > 单会话暂停**——名单里的人在任何暂停状态下都能用，所以「边调试边自己测」不受影响。
+
+- 状态存 `~/.dsh-qqbot/service-pause.json`，改它**不触发 HMR 重载**、不打断进行中的会话（与改配置不同）。
+- 拦截点在 `accessPolicy` 之后、`historyBuffer` 之前：命中即短路，消息不进群历史缓冲、不进并发队列、不占限流额度，也完全不会打开/锁定任何会话文件。
+- 面板读写走 `/qqbot/im-qqbot/pause`（GET 回显 / POST 局部更新），只允许操作 `qqbot:${appId}:` 前缀的会话，防止误改其他 bot 实例。
 
 ## 核心模块
 
@@ -349,7 +376,7 @@ pnpm dev
 
 # 用 --patch 方式调试
 export QQBOT_APPID="xxx" QQBOT_SECRET="xxx"
-npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot/cordis.dev.yml
+npx @deepseek-ai/dsh web --patch /path/to/dsh-qqbot-favorability/cordis.dev.yml
 ```
 
 ## License

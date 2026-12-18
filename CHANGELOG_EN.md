@@ -6,6 +6,31 @@ This file records significant dsh-qqbot updates from a product perspective, focu
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.7.0] - 2026-12-18
+
+### New Features
+
+- **New "service pause" switch (panel)**: admins can stop message intake at any time from the settings panel, so nobody else occupies the bot while they debug.
+  - Three capabilities: **global pause** / **allowlist** (one openid per line, keeps working while paused) / **per-session pause** (one conversation or group only).
+  - Priority **allowlist > global pause > per-session pause** — allowlisted accounts work in every state, so debugging alongside your own tests is unaffected.
+  - Blocked messages get `⏸️ 服务暂停，请稍后再试`; the gate sits after `accessPolicy` and before `historyBuffer` and short-circuits immediately: never enters group history, the concurrency queue or the rate limiter, and **never opens or locks any session file**.
+  - State lives in `~/.dsh-qqbot/service-pause.json`; changing it does not trigger an HMR reload or interrupt in-flight sessions, and **no chat command can change it**, so ordinary users cannot lift the pause.
+  - The panel reads/writes `/qqbot/im-qqbot/pause`, accepts only `qqbot:${appId}:`-prefixed session keys so it cannot touch another bot instance, and reads `model-prefs.json` strictly read-only to list known sessions.
+- **Recovered the client source `src/`**: `lib/client.js.map` still carried the full `sourcesContent` for all four client source files, so they are restored as `src/` (the repo previously shipped only build output, making the panel impossible to modify).
+  - The sourcemap turned out to be **stale relative to the bundle** (map Nov 30 / bundle Dec 2); rebuilding as-is would have deleted the entire favorability panel, so its pieces (styles, `DEFAULT_FAVORABILITY`, `RuleRow`, field group) were reconstructed back into the source.
+  - After rebuilding, a mechanical parity check confirmed **28/28 style classes and 66/66 Chinese strings present, 0 missing** — proving no panel content was lost — before the "service pause" section was added on top.
+
+- **New `/重置对话` (alias `/重置`) command**: clears the current conversation history **without deleting any session** — the safe alternative to deleting a session, which currently trips a QQ bot failure.
+  - The difference from `/new` is *how* the session is torn down: `/new` calls `cancel + dispose` directly, so invoking it mid-turn pulls the agent apart while the outbound stream and session appends still point at the removed session.
+  - `reset()` first waits for the in-flight `getOrCreate` for that key to settle, then cancels and **waits, with a bound, for the agent to go idle** (if it does not settle within 15s the whole reset is abandoned and the user is told the bot is still generating — the session is left untouched, never half-torn). It also clears pending questions and approvals, a step `/new` misses (`IdleEvictor` does it), and only then swaps in a new sessionId.
+  - **The old session artifact stays on disk, untouched**; history is empty from the next message onwards (`resume` misses, so a blank session is created under the new id).
+  - In groups the QQ-side `historyBuffer` is cleared too, so the next mention does not rebuild context from old messages.
+- **New `/重置好感度` (alias `/好感度重置`) command**: zeroes the current conversation's favorability **score and round counter together**, fully independent of `/重置对话` — it touches no session, no history and no sessionId, only that sessionKey's row in `~/.dsh-qqbot/favorability.json`.
+  - Score and rounds are **written to zero in one flush**, so a zeroed score with a stale round counter cannot desynchronise the next `everyXRounds` AI evaluation; with no existing record it writes nothing (no empty entry created) and repeated runs are idempotent.
+  - Authorization matches `/preset` and `/model` (allowlist): **a group's sessionKey is shared by the whole group**, so without a gate any member could wipe the group's favorability in one tap.
+  - A reset appends a `favorability-log.jsonl` entry (`reason = 手动重置(/重置好感度)`), on the same table as debug-mode adjustments, so the change is traceable afterwards.
+  - Favorability is keyed by `qqbot:${appId}:${scope}:${peerId}`, never by sessionId, so `/重置好感度` can clear the score **without touching history**. **From this release `/重置对话` also zeroes favorability** (score and rounds written to zero in one flush, logged as `随对话重置(/重置对话)`), so a fresh conversation no longer starts from a stale score whose tier prompt no longer matches the reset dialogue.
+
 ## [0.5.5] - 2026-10-30
 
 ### Fixed
